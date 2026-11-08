@@ -1,0 +1,11 @@
+# Kopieren nach users.acl (steht in .gitignore) und Hashes ersetzen:
+#   echo -n 'LANGES-ZUFAELLIGES-PASSWORT' | sha256sum
+# Passwort erzeugen: openssl rand -base64 32
+# Für app und exporter getrennte Passwörter verwenden.
+user default off
+
+# Anwendung
+user app on #ee98a10d2b551594eea35c84259ee76d87279932b957fb9679e16732bd7d0922 ~* &* +@all -@dangerous -@scripting
+
+# redis_exporter (Port 9121): nur lesende Monitoring-Befehle, kein Datenzugriff schreibend
+user exporter on #ee98a10d2b551594eea35c84259ee76d87279932b957fb9679e16732bd7d0922 ~* &* -@all +client +ping +info +config|get +slowlog +latency +memory +select +scan +type +strlen +llen +scard +zcard +hlen +xlen +pfcount +xinfo +cluster|info
