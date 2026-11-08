@@ -4,23 +4,47 @@ This is a build container to compile redis-server and redis-cli to run on a gcr.
 ## check release versions
 * https://github.com/redis/redis/releases
 
+## Dockerfiles
+
+| File | Build base | Runtime base | Runtime user |
+|------|-----------|--------------|--------------|
+| `Dockerfile` | `debian:trixie-slim` | `gcr.io/distroless/base-nossl-debian13:nonroot` | `65532` |
+| `Dockerfile.ubi` | `ubi10/ubi` | `ubi10/ubi-micro` | `1001` (GID 0) |
+
 ## build image
 
 ```bash
 export $(cat .env | xargs)
-# build without cache to test new build parameters
-docker build --no-cache --build-arg REDIS_VERSION=$REDIS_VERSION -t redis .
-# build with cache
+
+# Debian / distroless (tag: redis)
 docker build --build-arg REDIS_VERSION=$REDIS_VERSION -t redis .
 
-# ACL-User anlegen (Passwort-Hash statt Klartext), siehe users.acl.example
-cp users.acl.example users.acl && chmod 644 users.acl   # muss für UID 65532 lesbar sein
+# UBI 10 / ubi-micro (tag: redis:ubi)
+docker build -f Dockerfile.ubi --build-arg REDIS_VERSION=$REDIS_VERSION -t redis:ubi .
 
-# Ports nur auf localhost veröffentlichen
+# build without cache to test new build parameters (add --no-cache)
+docker build --no-cache --build-arg REDIS_VERSION=$REDIS_VERSION -t redis .
+docker build --no-cache -f Dockerfile.ubi --build-arg REDIS_VERSION=$REDIS_VERSION -t redis:ubi .
+```
+
+## run image
+
+```bash
+# ACL-User anlegen (Passwort-Hash statt Klartext), siehe users.acl.example
+cp users.acl.example users.acl && chmod 644 users.acl   # muss für UID 65532 bzw. 1001 lesbar sein
+
+# Debian / distroless – Ports nur auf localhost veröffentlichen
 docker run --name redis --rm -p 127.0.0.1:6379:6379 -p 127.0.0.1:9121:9121 \
   -v ./data:/data -v ./redis.conf:/etc/redis.conf:ro \
   -v ./users.acl:/run/secrets/redis-users.acl:ro redis
+
+# UBI – gleiche Optionen, anderes Image
+docker run --name redis-ubi --rm -p 127.0.0.1:6379:6379 -p 127.0.0.1:9121:9121 \
+  -v ./data:/data -v ./redis.conf:/etc/redis.conf:ro \
+  -v ./users.acl:/run/secrets/redis-users.acl:ro redis:ubi
 ```
+
+`./data` muss für den Container-User schreibbar sein (`65532` bzw. `1001`).
 
 ## image
 ```
