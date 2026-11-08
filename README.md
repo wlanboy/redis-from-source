@@ -46,6 +46,17 @@ docker run --name redis-ubi --rm -p 127.0.0.1:6379:6379 -p 127.0.0.1:9121:9121 \
 
 `./data` muss für den Container-User schreibbar sein (`65532` bzw. `1001`).
 
+Vor dem ersten `docker run` selbst anlegen, sonst erzeugt Docker das Verzeichnis als root. Per ACL
+bleibt es im Besitz des eigenen Users und braucht kein `sudo`:
+
+```bash
+mkdir -p data
+setfacl -m u:65532:rwx,u:1001:rwx data      # Zugriff für beide Container-User
+setfacl -d -m u:65532:rwx,u:1001:rwx data   # Default-ACL: neue Dateien erben die Rechte
+```
+
+Alternative: `sudo chown 65532:65532 data` (Debian/distroless) bzw. `sudo chown 1001:1001 data` (UBI).
+
 ## image
 ```
 REPOSITORY         TAG       IMAGE ID       CREATED             SIZE
