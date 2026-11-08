@@ -13,7 +13,13 @@ docker build --no-cache --build-arg REDIS_VERSION=$REDIS_VERSION -t redis .
 # build with cache
 docker build --build-arg REDIS_VERSION=$REDIS_VERSION -t redis .
 
-docker run --name redis --rm -p 6379:6379 -p 9121:9121 -v ./data:/data -v ./redis.conf:/etc/redis.conf redis
+# ACL-User anlegen (Passwort-Hash statt Klartext), siehe users.acl.example
+cp users.acl.example users.acl && chmod 644 users.acl   # muss für UID 65532 lesbar sein
+
+# Ports nur auf localhost veröffentlichen
+docker run --name redis --rm -p 127.0.0.1:6379:6379 -p 127.0.0.1:9121:9121 \
+  -v ./data:/data -v ./redis.conf:/etc/redis.conf:ro \
+  -v ./users.acl:/run/secrets/redis-users.acl:ro redis
 ```
 
 ## image
