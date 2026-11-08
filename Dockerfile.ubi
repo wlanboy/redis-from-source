@@ -1,0 +1,59 @@
+# Build Stage
+FROM registry.access.redhat.com/ubi10/ubi:latest AS builder
+
+ARG REDIS_VERSION
+
+# Build dependencies. glibc-static comes from the codeready-builder repo (enabled by default in UBI 10).
+RUN dnf install -y --setopt=install_weak_deps=0 --nodocs \
+    gcc \
+    gcc-c++ \
+    glibc-devel \
+    glibc-static \
+    make \
+    pkgconf-pkg-config \
+    tar \
+    gzip \
+    && dnf clean all
+
+WORKDIR /build
+
+# Download Redis
+RUN test -n "${REDIS_VERSION}" || (echo "REDIS_VERSION build-arg is required" && exit 1) && \
+    curl -fsSL https://github.com/redis/redis/archive/refs/tags/${REDIS_VERSION}.tar.gz \
+    | tar xz --strip-components=1
+
+# Build static redis-server (without modules, which need rust) and redis-cli
+# (separate make calls: a single call with both targets races on the parallel jemalloc configure)
+ARG MAKE_OPTS="BUILD_STATIC=yes BUILD_WITH_SYSTEMD=no BUILD_WITH_MODULES=no BUILD_TLS=no DISABLE_WERRORS=yes"
+RUN make redis-server ${MAKE_OPTS} LDFLAGS="-static" -j"$(nproc)" && \
+    make redis-cli ${MAKE_OPTS} LDFLAGS="-static" -j"$(nproc)" && \
+    strip src/redis-server src/redis-cli && \
+    mkdir /data-empty
+
+# Final Stage: ubi-micro has no package manager, the binaries are fully static
+FROM registry.access.redhat.com/ubi10/ubi-micro:latest
+
+ARG REDIS_VERSION
+
+LABEL org.opencontainers.image.title="redis-from-source" \
+      org.opencontainers.image.description="Static Redis server and CLI built from source on UBI 10" \
+      org.opencontainers.image.version="${REDIS_VERSION}" \
+      org.opencontainers.image.vendor="wlanboy" \
+      org.opencontainers.image.source="https://github.com/wlanboy/redis-from-source" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.base.name="registry.access.redhat.com/ubi10/ubi-micro:latest"
+
+# Redis binaries
+COPY --from=builder /build/src/redis-server /usr/local/bin/redis-server
+COPY --from=builder /build/src/redis-cli /usr/local/bin/redis-cli
+
+# Writable data directory; GID 0 so it also works with arbitrary UIDs (OpenShift)
+COPY --from=builder --chown=1001:0 --chmod=775 /data-empty /data
+WORKDIR /data
+VOLUME ["/data"]
+
+USER 1001
+EXPOSE 6379 9121
+
+ENTRYPOINT ["/usr/local/bin/redis-server"]
+CMD ["/etc/redis.conf"]
