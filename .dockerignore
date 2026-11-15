@@ -1,0 +1,4 @@
+# Both Dockerfiles download the Redis sources and copy nothing from the build context.
+# redis.conf and users.acl are mounted at runtime, so the context stays empty.
+# Add an exception (e.g. "!redis.conf") once a COPY from the context is needed.
+*
