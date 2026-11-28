@@ -1,5 +1,7 @@
 # Redis base image with static linking
-This is a build container to compile redis-server and redis-cli to run on a gcr.io/distroless/cc
+This is a build container that compiles redis-server and redis-cli statically from source and copies them into a small runtime image. `Dockerfile` builds on Debian and runs on distroless (`gcr.io/distroless/base-nossl-debian13`), `Dockerfile.ubi` builds on UBI 10 and runs on `ubi-micro`.
+
+The Redis version comes from `REDIS_VERSION` in `.env`. Both builds disable TLS, systemd support and the Redis modules, because the modules need Rust.
 
 ## check release versions
 * https://github.com/redis/redis/releases
